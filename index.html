@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Utexo Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{--side:#111827;--sidetx:#cbd5e1;--bg:#f4f5f7;--surface:#fff;--ink:#16202f;--muted:#64708a;--line:#dde1e8;--brand:#f7931a;--r:#d9363e;--g:#1f8a5b;--b:#3157d5;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--side:#0a0f1a;--bg:#0f1624;--surface:#172033;--ink:#e6ebf5;--muted:#8d99b3;--line:#27324a;--r:#ff6b70;--g:#4cc38a;--b:#7a97ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font)}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--side);color:var(--sidetx);padding:18px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+aside h1{font-size:17px;margin:0 0 12px;color:#fff;display:flex;gap:8px;align-items:center}
+aside h1 i{width:10px;height:10px;background:var(--brand);transform:rotate(45deg);display:inline-block}
+aside button.t{font:inherit;text-align:left;padding:8px 10px;border:0;background:transparent;color:var(--sidetx);border-radius:6px;cursor:pointer}
+aside button.t[aria-current="true"]{background:#243049;color:#fff;font-weight:600}
+.status{margin-top:auto;font-size:13px;padding:10px;border-radius:8px;background:#1b2437;color:#cbd5e1}
+.status b{display:block;color:#fff;margin-bottom:2px}
+.status.dirty{background:var(--brand);color:#1a1200}.status.dirty b{color:#1a1200}
+main{padding:22px 26px 60px;max-width:960px;width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+h2{font-size:22px;margin:0 0 4px}h3{font-size:16px;margin:22px 0 8px}
+.sub,.muted{color:var(--muted)}.sub{margin:0 0 16px;max-width:66ch}.muted{font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card .bar+.bar{margin-top:10px}.sp{flex:1}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:7px 9px;border-radius:7px;min-width:0}
+input[type=number]{width:84px}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.btn{font:inherit;font-weight:600;padding:7px 14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;border-radius:7px}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}.btn.ok{background:var(--g);border-color:var(--g);color:#fff}.btn.bad{background:transparent;color:var(--r);border-color:var(--r)}.btn.go{background:var(--brand);border-color:var(--brand);color:#1a1200}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;color:#fff}
+.t-posts{background:var(--r)}.t-articles{background:var(--b)}.t-spaces{background:var(--g)}.t-tasks{background:var(--brand);color:#1a1200}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--muted)}
+.note{border-left:5px solid var(--brand);background:color-mix(in srgb,var(--brand) 13%,var(--surface));padding:9px 12px;margin:0 0 14px;border-radius:4px}
+.avw{position:relative;width:30px;height:30px;display:inline-block;flex:none}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff}
+.avw img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pn{display:flex;gap:8px;align-items:center}
+.chk{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.chk label{display:flex;gap:6px;align-items:center}
+a{color:var(--b)}
+@media (max-width:760px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.status{margin:0;width:100%}main{padding:16px}}
+</style>
+</head>
+<body>
+<div class="app"><aside id="side"></aside><main id="main"></main></div>
+<script>
+const DK="utexo-admin-draft-v1",CK="utexo-admin-cfg-v1",DEF={posts:10,articles:50,spaces:100,tasks:0};
+const CATS=["posts","articles","spaces","tasks"],NAMES={posts:"Posts",articles:"Articles",spaces:"Spaces",tasks:"Tasks"};
+const $=s=>document.querySelector(s),val=s=>($(s)||{}).value||"";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>new Date().toISOString().slice(0,10);
+const blank=()=>({epoch:{name:"Epoch 1",start:today(),ends:""},members:[],content:[],ledger:[],tasks:[],rules:["A post counts when it comes from a tracked account and mentions Utexo, or mentions RGB together with Bitcoin.","Points are awarded by hand after review. Posts, articles and Spaces have their own point values.","Retweets and duplicate posts earn nothing.","Weekly points follow the epoch calendar. Epoch points add up across the whole epoch.","The team reserves the right of final interpretation."]});
+let S=blank(),dirty=false,msg="",at="inbox",sha="",busy=false,lastSync="";
+let cfg={repo:"",branch:"main",path:"data.json",token:""};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(CK)||"{}"))}catch(e){}
+const ready=()=>cfg.repo&&cfg.token;
+
+/* ---- GitHub sync ---- */
+const gh=(m,body)=>fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}${m==="GET"?"?ref="+encodeURIComponent(cfg.branch)+"&t="+Date.now():""}`,{method:m,headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json"},body:body?JSON.stringify(body):undefined});
+const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,""))));
+async function load(){
+  busy=true;render();
+  try{const r=await gh("GET");
+    if(r.status===404){sha="";msg="No "+cfg.path+" in the repo yet. Add your members, then Publish to create it."}
+    else if(!r.ok)throw new Error("GitHub answered "+r.status+(r.status===401?" (check the token)":r.status===404?"":""));
+    else{const j=await r.json();sha=j.sha;S={...blank(),...JSON.parse(unb64(j.content))};dirty=false;try{localStorage.removeItem(DK)}catch(e){}msg="Loaded from GitHub.";lastSync=new Date().toLocaleTimeString()}
+  }catch(e){msg="Load failed: "+e.message}
+  busy=false;render();
+}
+async function publish(){
+  if(!ready()){msg="Connect GitHub first (Connect tab).";at="connect";render();return}
+  busy=true;render();
+  try{const body={message:"Update leaderboard data",content:b64(JSON.stringify(S,null,1)),branch:cfg.branch};if(sha)body.sha=sha;
+    const r=await gh("PUT",body);
+    if(r.status===409||r.status===422)throw new Error("The file changed on GitHub since you loaded it. Use Load from GitHub, then redo your edits.");
+    if(!r.ok)throw new Error("GitHub answered "+r.status+(r.status===401||r.status===403?" (token needs Contents: read and write on this repo)":""));
+    sha=(await r.json()).content.sha;dirty=false;try{localStorage.removeItem(DK)}catch(e){}msg="Published. The public page updates once the host redeploys (usually within a minute).";lastSync=new Date().toLocaleTimeString();
+  }catch(e){msg="Publish failed: "+e.message}
+  busy=false;render();
+}
+function touch(){dirty=true;try{localStorage.setItem(DK,JSON.stringify(S))}catch(e){msg="Browser storage is unavailable, so this draft will not survive a reload."}render()}
+
+/* ---- helpers ---- */
+const hue=m=>{let n=0;for(const c of m.h)n=(n*31+c.charCodeAt(0))%360;return n};
+const av=m=>`<span class="avw"><span class="av" style="background:hsl(${hue(m)} 45% 38%)" aria-hidden="true">${esc((m.n||m.h).split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase())}</span><img alt="" loading="lazy" src="${m.av?esc(m.av):"https://unavatar.io/twitter/"+encodeURIComponent(m.h)}" onerror="this.remove()"></span>`;
+const tg=c=>`<span class="tag t-${c}">${c}</span>`;
+const mopt=()=>S.members.map(m=>`<option value="${esc(m.h)}">@${esc(m.h)}</option>`).join("");
+const copt=d=>CATS.map(c=>`<option value="${c}"${c===d?" selected":""}>${NAMES[c]}</option>`).join("");
+const led=o=>S.ledger.push({id:uid(),date:today(),...o});
+async function shrink(file){const im=await createImageBitmap(file),c=document.createElement("canvas");c.width=c.height=96;const s=Math.min(im.width,im.height);c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,96,96);return c.toDataURL("image/jpeg",.8)}
+
+/* ---- views ---- */
+const V={
+inbox(){
+  const q=S.content.filter(c=>c.status==="new").map(c=>`<div class="card"><div class="bar">${tg(c.type)}<b>@${esc(c.h)}</b><span class="muted">${esc(c.date)}</span><span class="sp"></span>${/^https:\/\//.test(c.url)?`<a href="${esc(c.url)}" target="_blank" rel="noopener">Open post</a>`:""}</div><p style="margin:8px 0">${esc(c.text)||'<span class="muted">No text saved</span>'}</p><div class="bar"><select data-cat="${c.id}" aria-label="Category">${copt(c.type)}</select><input type="number" id="p-${c.id}" value="${DEF[c.type]}" aria-label="Points"><button class="btn ok" data-act="award" data-id="${c.id}">Award</button><button class="btn bad" data-act="reject" data-id="${c.id}">Reject</button></div></div>`).join("");
+  return `<h2>Inbox</h2><p class="sub">Content waiting for review. Choose a category, set the points and award them, or reject the item.</p>${q||'<div class="card muted">Nothing to review.</div>'}
+  <h3>Add an item</h3><div class="card"><div class="bar"><select id="ai-h">${mopt()}</select><select id="ai-t">${copt("posts")}</select><input id="ai-u" placeholder="Link (https://…)" style="flex:1 1 200px"><input id="ai-x" placeholder="Short note" style="flex:1 1 160px"><button class="btn" data-act="additem">Add to inbox</button></div></div>
+  <h3>Import collector output</h3><div class="card"><p class="muted" style="margin:0 0 8px">Paste a JSON list: [{"h":"username","type":"posts","url":"https://…","text":"…","date":"2026-12-17"}]. Links already in the inbox are skipped and unknown usernames are ignored.</p><textarea id="imp"></textarea><div class="bar" style="margin-top:8px"><button class="btn alt" data-act="import">Import</button></div></div>`;
+},
+members(){
+  const r=S.members.map(m=>`<tr><td><div class="pn">${av(m)}<b>@${esc(m.h)}</b></div></td><td>${esc(m.n)}</td><td><label class="muted">Replace image <input type="file" accept="image/*" data-av="${esc(m.h)}"></label></td><td><button class="btn bad" data-act="delmember" data-h="${esc(m.h)}">Remove</button></td></tr>`).join("");
+  return `<h2>Members</h2><p class="sub">The fixed list of X usernames the program tracks. Profile images load from X automatically when possible. Upload one only if an image is missing or wrong.</p><div class="card"><div class="bar"><input id="nm-h" placeholder="X username, no @"><input id="nm-n" placeholder="Display name"><button class="btn" data-act="addmember">Add member</button></div></div><div class="tw"><table><thead><tr><th>Username</th><th>Name</th><th>Image</th><th></th></tr></thead><tbody>${r||'<tr><td colspan="4" class="muted">No members yet.</td></tr>'}</tbody></table></div>`;
+},
+tasks(){
+  return `<h2>Tasks</h2><p class="sub">Tick a member to award the task points. Unticking takes them back.</p><div class="card"><div class="bar"><input id="tk-t" placeholder="Task title" style="flex:1 1 220px"><input type="number" id="tk-p" value="50" aria-label="Points"><button class="btn" data-act="addtask">Add task</button></div></div>`+(S.tasks.map(k=>`<div class="card"><div class="bar"><b>${esc(k.t)}</b><span class="tag t-tasks">+${k.p}</span><span class="sp"></span><button class="btn bad" data-act="deltask" data-id="${k.id}">Delete task</button></div><div class="chk">${S.members.map(m=>`<label><input type="checkbox" data-td="${k.id}" data-h="${esc(m.h)}"${S.ledger.some(l=>l.taskId===k.id&&l.h===m.h)?" checked":""}>@${esc(m.h)}</label>`).join("")}</div></div>`).join("")||'<div class="card muted">No tasks yet.</div>');
+},
+ledger(){
+  const r=S.ledger.slice().reverse().map(l=>`<tr><td>${esc(l.date)}</td><td>@${esc(l.h)}</td><td>${tg(l.cat)}</td><td><b>${l.pts>0?"+":""}${l.pts}</b></td><td class="muted">${esc(l.note)}</td><td><button class="btn bad" data-act="delled" data-id="${l.id}">Undo</button></td></tr>`).join("");
+  return `<h2>Points ledger</h2><p class="sub">Every award, newest first. Undo removes the points and returns any linked item to the inbox.</p><div class="card"><div class="bar"><select id="aj-h">${mopt()}</select><select id="aj-c">${copt("posts")}</select><input type="number" id="aj-p" placeholder="Points"><input id="aj-n" placeholder="Reason" style="flex:1 1 160px"><button class="btn" data-act="adjust">Add points</button></div><p class="muted" style="margin:8px 0 0">Use a negative number to remove points.</p></div><div class="tw"><table><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Points</th><th>Note</th><th></th></tr></thead><tbody>${r||'<tr><td colspan="6" class="muted">No points awarded yet.</td></tr>'}</tbody></table></div>`;
+},
+settings(){
+  return `<h2>Settings</h2><div class="card"><div class="bar"><input id="ep-n" value="${esc(S.epoch.name)}" aria-label="Epoch name"><label class="muted">Start <input type="date" id="ep-s" value="${esc(S.epoch.start)}"></label><label class="muted">Ends <input id="ep-e" value="${esc(S.epoch.ends)}" placeholder="28 Dec 2026"></label></div><h3>Rules shown on the public page (one per line)</h3><textarea id="ru" style="font:inherit">${esc(S.rules.join("\n"))}</textarea><div class="bar" style="margin-top:8px"><button class="btn" data-act="settings">Save settings</button></div></div>
+  <h3>Backup</h3><div class="card"><textarea id="bk" aria-label="Full data">${esc(JSON.stringify(S,null,1))}</textarea><div class="bar" style="margin-top:8px"><button class="btn alt" data-act="restore">Replace data with the text above</button></div><p class="muted" style="margin:8px 0 0">This is exactly what data.json contains. You can also upload it to the repo by hand.</p></div>`;
+},
+connect(){
+  return `<h2>Connect GitHub</h2><p class="sub">Publishing saves data.json into the GitHub repo of your <b>public leaderboard site</b> (the repo that contains its index.html and data.json). The public page reads that file. Your token stays in this browser only and is never put in the data.</p>
+  <div class="card"><div class="bar"><input id="c-repo" value="${esc(cfg.repo)}" placeholder="owner/public-site-repo" style="flex:1 1 220px"><input id="c-br" value="${esc(cfg.branch)}" placeholder="branch" style="width:110px"><input id="c-path" value="${esc(cfg.path)}" placeholder="data.json" style="width:150px"></div><div class="bar"><input id="c-tok" type="password" value="${esc(cfg.token)}" placeholder="Fine-grained access token" autocomplete="off" style="flex:1 1 300px"><button class="btn" data-act="saveconn">Save connection</button><button class="btn alt" data-act="load">Load from GitHub</button></div></div>
+  <div class="note"><b>Make the token narrow.</b> On GitHub go to Settings, Developer settings, Fine-grained tokens. Choose only this one repository and give it Contents: Read and write. Anyone who opens this admin page still cannot publish without the token, so do not share it.</div>`;
+}};
+function render(){
+  const tabs=[["inbox","Inbox"+(S.content.some(c=>c.status==="new")?" ("+S.content.filter(c=>c.status==="new").length+")":"")],["members","Members"],["tasks","Tasks"],["ledger","Points ledger"],["settings","Settings"],["connect","Connect GitHub"]];
+  $("#side").innerHTML=`<h1><i></i>Utexo Admin</h1>${tabs.map(([k,l])=>`<button class="t" data-act="at" data-k="${k}"${at===k?' aria-current="true"':""}>${l}</button>`).join("")}
+  <div class="status${dirty?" dirty":""}"><b>${busy?"Working…":dirty?"Unpublished changes":ready()?"Up to date":"Not connected"}</b>${lastSync&&!dirty?"Last sync "+esc(lastSync):dirty?"Saved as a draft in this browser":""}</div>
+  <button class="btn go" data-act="publish"${busy?" disabled":""}>Publish</button>`;
+  $("#main").innerHTML=(msg?`<div class="note" role="status">${esc(msg)}</div>`:"")+V[at]();msg="";
+}
+const A={
+at(d){at=d.k;render()},publish,load(){if(!ready()){msg="Save the connection first.";render();return}if(dirty&&!confirm("Loading replaces your unpublished changes. Continue?"))return;load()},
+saveconn(){cfg={repo:val("#c-repo").trim().replace(/^https:\/\/github\.com\//,"").replace(/\.git$/,""),branch:val("#c-br").trim()||"main",path:val("#c-path").trim()||"data.json",token:val("#c-tok").trim()};try{localStorage.setItem(CK,JSON.stringify(cfg))}catch(e){}msg="Connection saved. Use Load from GitHub to pull the current data.";render()},
+award(d){const c=S.content.find(x=>x.id===d.id),p=Number(val("#p-"+d.id));if(!c||!p){msg="Enter points above zero.";render();return}const cat=document.querySelector(`select[data-cat="${d.id}"]`).value;c.status="awarded";c.type=cat;led({h:c.h,cat,pts:p,note:(c.text||"").slice(0,70),contentId:c.id});touch()},
+reject(d){const c=S.content.find(x=>x.id===d.id);if(c)c.status="rejected";touch()},
+additem(){const h=val("#ai-h");if(!h){msg="Add a member first.";render();return}S.content.push({id:uid(),h,type:val("#ai-t"),url:val("#ai-u").trim(),text:val("#ai-x"),date:today(),status:"new"});touch()},
+import(){try{const a=JSON.parse(val("#imp"));let n=0;a.forEach(x=>{const h=String(x.h||"").replace(/^@/,"");if(!S.members.some(m=>m.h===h)||(x.url&&S.content.some(c=>c.url===x.url)))return;S.content.push({id:uid(),h,type:NAMES[x.type]?x.type:"posts",url:x.url||"",text:x.text||"",date:x.date||today(),status:"new"});n++});msg=n+" items added to the inbox.";touch()}catch(e){msg="That is not valid JSON.";render()}},
+addmember(){const h=val("#nm-h").trim().replace(/^@/,"");if(!h)return;if(S.members.some(m=>m.h===h)){msg="Already on the list.";render();return}S.members.push({h,n:val("#nm-n").trim()});touch()},
+delmember(d){if(confirm("Remove @"+d.h+"? Their past points stay in the ledger but they leave the board.")){S.members=S.members.filter(m=>m.h!==d.h);touch()}},
+addtask(){const t=val("#tk-t").trim(),p=Number(val("#tk-p"));if(!t||!p){msg="Enter a title and points.";render();return}S.tasks.push({id:uid(),t,p});touch()},
+deltask(d){if(confirm("Delete this task and the points it awarded?")){S.ledger=S.ledger.filter(l=>l.taskId!==d.id);S.tasks=S.tasks.filter(k=>k.id!==d.id);touch()}},
+adjust(){const p=Number(val("#aj-p")),h=val("#aj-h");if(!p||!h){msg="Choose a member and enter points.";render();return}led({h,cat:val("#aj-c"),pts:p,note:val("#aj-n")||"Manual adjustment"});touch()},
+delled(d){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;S.ledger=S.ledger.filter(x=>x.id!==d.id);if(l.contentId){const c=S.content.find(x=>x.id===l.contentId);if(c)c.status="new"}touch()},
+settings(){S.epoch={name:val("#ep-n"),start:val("#ep-s")||today(),ends:val("#ep-e")};S.rules=val("#ru").split("\n").map(s=>s.trim()).filter(Boolean);touch()},
+restore(){try{const o=JSON.parse(val("#bk"));if(!o.members||!o.ledger)throw 0;S={...blank(),...o};touch()}catch(e){msg="That text is not valid data.";render()}}
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b&&!b.matches("input")&&A[b.dataset.act])A[b.dataset.act](b.dataset)});
+document.addEventListener("change",async e=>{
+  const s=e.target;
+  if(s.dataset.cat){const i=$("#p-"+s.dataset.cat);if(i)i.value=DEF[s.value];return}
+  if(s.dataset.td){const k=S.tasks.find(x=>x.id===s.dataset.td),h=s.dataset.h;if(!k)return;if(s.checked){if(!S.ledger.some(l=>l.taskId===k.id&&l.h===h))led({h,cat:"tasks",pts:k.p,note:k.t,taskId:k.id})}else S.ledger=S.ledger.filter(l=>!(l.taskId===k.id&&l.h===h));touch();return}
+  if(s.dataset.av&&s.files[0]){try{const m=S.members.find(x=>x.h===s.dataset.av);if(m){m.av=await shrink(s.files[0]);touch()}}catch(err){msg="Could not read that image.";render()}}
+});
+addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+try{const d=JSON.parse(localStorage.getItem(DK)||"null");if(d&&d.members){S={...blank(),...d};dirty=true;msg="Restored your unpublished draft."}}catch(e){}
+if(!ready())at="connect";
+render();
+if(ready()&&!dirty)load();
+</script>
+</body>
+</html>
